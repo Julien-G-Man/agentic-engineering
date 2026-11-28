@@ -1,31 +1,11 @@
 import os
 import httpx
 import asyncio
-import tiktoken
-from enum import Enum
-from pydantic import BaseModel
 from openai import AsyncOpenAI
 from anthropic import AsyncAnthropic
+from .helpers import trim_context
+from .schemas import Provider, InferenceRequest, InferenceResponse
 
-
-class Provider(str, Enum):
-    openai = "openai"
-    anthropic = "anthropic"
-    ollama = "ollama"
-
-class InferenceRequest(BaseModel):
-    provider: Provider
-    model: str
-    messages: list[dict]
-    temperature: float = 0.7
-    top_p: float = 1.0
-    max_tokens: int = 512
-    
-class InferenceResponse(BaseModel):
-    text: str
-    input_tokens: int
-    output_tokens: int
-    
 
 class BaseClient:
     async def generate(self, req: InferenceRequest)-> InferenceResponse:
@@ -108,24 +88,7 @@ class AnthropicClient(BaseClient):
             input_tokens=resp.usage.input_tokens,
             output_tokens=resp.usage.output_tokens,
         )
-    
-    
-def count_tokens(messages: list[dict], model="gpt-4o-mini"):
-    enc = tiktoken.encoding_for_model(model)
-    total = 0
-    for m in messages:
-        total += 4
-        total += len(enc.encode(m.get("content", "")))
-        total += len(enc.encode(m.get("role", "")))
-    return total + 2
-    
-def trim_context(messages, max_tokens, model="gpt-4o-mini"):
-    system = [m for m in messages if m["role"] == "system"]
-    others = [m for m in messages if m["role"] != "system"]
-    while others and count_tokens(system + others, model) > max_tokens:
-        others.pop(0)
-    return system + others
-
+        
 
 clients = {
     Provider.ollama: OllamaClient(), 
@@ -143,14 +106,22 @@ messages = [
 ]
 
 
-if __name__ == "__main__":
+async def _demo():
     req = InferenceRequest(
         provider="ollama",
         model="llama3.2",
         messages=messages,
         temperature=0.7,
         top_p=1.0,
-        max_tokens=512
+        max_tokens=512,
     )
-    resp = asyncio.run(run(req))
-    print(resp)
+    resp = await run(req)
+    print("raw:", resp.text)
+    from .helpers import repair_parse
+    from .schemas import Person
+    obj = await repair_parse(resp.text, Person, clients[req.provider], req, "Extract a person", 2)
+    print("parsed:", obj)
+
+
+if __name__ == "__main__":
+    asyncio.run(_demo())
