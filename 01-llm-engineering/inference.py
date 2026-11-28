@@ -96,14 +96,13 @@ clients = {
     Provider.anthropic: AnthropicClient()
 }
 
-async def run(req):
-    return await clients[req.provider].generate(req)
-
-
 messages = [
     {"role": "assistant", "content": "Call me Jarvis, your helpful AI assistant."},
     {"role": "user", "content": "What is the best way to become a robotics AI Engineer?"}
 ]
+
+async def run(req):
+    return await clients[req.provider].generate(req)
 
 
 async def _demo():
@@ -117,7 +116,7 @@ async def _demo():
     )
     resp = await run(req)
     print("raw:", resp.text)
-    from .helpers import repair_parse
+    from .structured_output import repair_parse
     from .schemas import Person
     obj = await repair_parse(resp.text, Person, clients[req.provider], req, "Extract a person", 2)
     print("parsed:", obj)
