@@ -2,7 +2,6 @@ import os
 import json
 import asyncio
 import inspect, typing
-from openai import AsyncOpenAI
 from typing import Callable
 from pydantic import create_model, BaseModel
 

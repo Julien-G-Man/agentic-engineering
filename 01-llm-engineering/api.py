@@ -1,15 +1,17 @@
 import json
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from sse_starlette.sse import EventSourceResponse
-from .agent import react_stream
+from .agent import get_agent, Agent
+from .tool_calling import registry
+from . import tools  # noqa: F401  registers tools
 
 app = FastAPI()
 
 
 @app.get("/agent")
-async def agent(q: str, provider: str = "ollama", model: str = "llama3.2"):
+async def agent(q: str, agent: Agent=Depends(get_agent)):
     async def gen():
-        async for event in react_stream(q, provider=provider, model=model):
+        async for event in agent.stream(q):
             yield {"event": "message", "data": json.dumps(event)}
 
     return EventSourceResponse(gen())
