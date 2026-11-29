@@ -51,7 +51,7 @@ class OpenAIClient(BaseClient):
                 raise RuntimeError("OPENAI_API_KEY not set")
             self._client = AsyncOpenAI(api_key=self._api_key)
             
-        resp = self._client.responses.create(
+        resp = await self._client.responses.create(
             instructions=self._system_prompt,
             input=trim_context(req.messages, 120000),
             temperature=req.temperature,
@@ -63,6 +63,25 @@ class OpenAIClient(BaseClient):
             input_tokens=resp.usage.input_tokens,
             output_tokens=resp.usage.output_tokens,
         )
+        
+    async def generate_with_tools(self, req, tools=None):
+        if self._client is None:
+            if not self._api_key:
+                raise RuntimeError("OPENAI_API_KEY not set")
+            self._client = AsyncOpenAI(api_key=self._api_key)
+        resp = await self._client.responses.create(
+            instructions=self._system_prompt,
+            input=trim_context(req.messages, 120000),
+            temperature=req.temperature,
+            max_output_tokens=req.max_tokens,
+            tools=tools,
+        )
+        tool_calls = []
+        for item in getattr(resp, "output", []) or []:
+            if getattr(item, "type", None) == "function_call":
+                tool_calls.append({"name": item.name, "arguments": item.arguments, "call_id": item.call_id})
+        return resp.output_text, tool_calls, resp.usage.input_tokens, resp.usage.output_tokens
+
        
 class AnthropicClient(BaseClient):
     def __init__(self):
@@ -102,7 +121,8 @@ messages = [
 ]
 
 async def run(req):
-    return await clients[req.provider].generate(req)
+    client: BaseClient = clients[req.provider]
+    return await client.generate(req)
 
 
 async def _demo():

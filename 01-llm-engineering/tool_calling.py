@@ -1,4 +1,6 @@
-import os, json
+import os
+import json
+import asyncio
 import inspect, typing
 from openai import AsyncOpenAI
 from typing import Callable
@@ -33,19 +35,9 @@ def run_tool(name, args):
     return func(**validated.model_dump())
 
 
+async def run_tool_safe(name, args, timeout=10):
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(run_tool, name, args), timeout)
+    except Exception as e:
+        return {"error": str(e), "tool": name}
 
-openai_client = AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-
-async def agent_run(req, tools):
-    messages = list(req.messages)
-    while True:
-        resp = await openai_client.chat.completions.create(
-            model=req.model, messages=messages, tools=tools
-        )
-        msg = resp.choices[0].message
-        messages.append(msg)
-        if not msg.tool_calls:
-            return msg.content
-        for tc in msg.tool_calls:
-            result = run_tool(tc.function.name, json.loads(tc.function.arguments))
-            messages.append({"role":"tool","tool_call_id":tc.id,"content":str(result)})
