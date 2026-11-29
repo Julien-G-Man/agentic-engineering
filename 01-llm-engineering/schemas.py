@@ -6,7 +6,8 @@ class Provider(str, Enum):
     openai = "openai"
     anthropic = "anthropic"
     ollama = "ollama"
-    
+
+
 class InferenceRequest(BaseModel):
     provider: Provider
     model: str
@@ -14,13 +15,14 @@ class InferenceRequest(BaseModel):
     temperature: float = 0.7
     top_p: float = 1.0
     max_tokens: int = 512
-    
+
+
 class InferenceResponse(BaseModel):
     text: str
     input_tokens: int
     output_tokens: int
-    
-    
+
+
 class Person(BaseModel):
     name: str
     age: int

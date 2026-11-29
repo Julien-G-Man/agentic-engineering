@@ -3,8 +3,8 @@ import httpx
 import asyncio
 from openai import AsyncOpenAI
 from anthropic import AsyncAnthropic
-from .helpers import trim_context
-from .schemas import Provider, InferenceRequest, InferenceResponse
+from helpers import trim_context
+from schemas import InferenceRequest, InferenceResponse, Provider
 
 
 class BaseClient:
@@ -115,17 +115,16 @@ clients = {
     Provider.anthropic: AnthropicClient()
 }
 
-messages = [
-    {"role": "assistant", "content": "Call me Jarvis, your helpful AI assistant."},
-    {"role": "user", "content": "What is the best way to become a robotics AI Engineer?"}
-]
-
 async def run(req):
     client: BaseClient = clients[req.provider]
     return await client.generate(req)
 
 
 async def _demo():
+    messages = [
+        {"role": "assistant", "content": "Call me Jarvis, your helpful AI assistant."},
+        {"role": "user", "content": "What is the best way to become a robotics AI Engineer?"}
+    ]
     req = InferenceRequest(
         provider="ollama",
         model="llama3.2",
@@ -137,7 +136,7 @@ async def _demo():
     resp = await run(req)
     print("raw:", resp.text)
     from .structured_output import repair_parse
-    from .schemas import Person
+    from schemas import Person
     obj = await repair_parse(resp.text, Person, clients[req.provider], req, "Extract a person", 2)
     print("parsed:", obj)
 

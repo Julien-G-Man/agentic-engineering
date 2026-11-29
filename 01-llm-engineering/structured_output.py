@@ -1,8 +1,8 @@
 import instructor
 from openai import OpenAI
 from pydantic import BaseModel
-from .inference import BaseClient
-from .schemas import InferenceResponse
+from inference import BaseClient
+from schemas import InferenceResponse
     
 
 def generate_structured(req, schema: type[BaseModel], prompt: str):
@@ -22,8 +22,8 @@ def generate_structured(req, schema: type[BaseModel], prompt: str):
     return gen(prompt)
 
 
-async def repair_parse(raw: InferenceResponse, schema: BaseModel, client: type[BaseClient], base_req, prompt, retries=3):
-    from .schemas import InferenceRequest
+async def repair_parse(raw: InferenceResponse, schema: BaseModel, llm: type[BaseClient], base_req, prompt, retries=3):
+    from schemas import InferenceRequest
 
     for _ in range(retries):
         try:
@@ -37,6 +37,6 @@ async def repair_parse(raw: InferenceResponse, schema: BaseModel, client: type[B
                 top_p=base_req.top_p,
                 max_tokens=base_req.max_tokens,
             )
-            resp = await client.generate(req)
+            resp = await llm.generate(req)
             raw = resp.text
     raise ValueError("parse failed")

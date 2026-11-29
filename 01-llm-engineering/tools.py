@@ -1,6 +1,9 @@
 import math
 from datetime import datetime
-from .tool_calling import tool
+try:
+    from .tool_runtime import tool
+except ImportError:
+    from tool_runtime import tool
 
 
 @tool

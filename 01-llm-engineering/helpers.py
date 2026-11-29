@@ -1,5 +1,4 @@
 import tiktoken
-from pydantic import BaseModel
 
 
 def count_tokens(messages: list[dict], model="gpt-4o-mini"):

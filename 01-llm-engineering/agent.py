@@ -1,13 +1,13 @@
-import asyncio
-import json
 import re
+import json
+import asyncio
 from typing import Any
 from pathlib import Path
 from functools import lru_cache
 from dataclasses import dataclass
-from .helpers import count_tokens
-from .tool_calling import run_tool, registry
-from .inference import BaseClient, InferenceRequest, clients
+from helpers import count_tokens
+from tool_runtime import run_tool, registry
+from inference import BaseClient, InferenceRequest, clients
 
 ACTION_RE = re.compile(r"Action:\s*(\w+)\s*Action Input:\s*(\{.*\})", re.S)
 
@@ -22,9 +22,9 @@ class AgentConfig:
 
 
 class Agent:
-    def __init__(self, llm=None, config: AgentConfig | None = None):
-        self.llm: type[BaseClient] = llm
-        self.tools = registry or {}
+    def __init__(self, llm: type[BaseClient] = None, tools=None, config: AgentConfig | None = None):
+        self.llm = llm
+        self.tools = tools or {}
         self.config = config or AgentConfig()
         if self.llm is None:
             self.llm = clients[self.config.provider]
@@ -106,8 +106,8 @@ class Agent:
 
 @lru_cache(maxsize=None)
 def get_agent(provider: str = "ollama", model: str = "llama3.2", tools=None):
-    from .inference import clients
-    from .tool_calling import registry
+    from inference import clients
+    from tool_runtime import registry
 
     tools = tools if tools is not None else registry
     return Agent(llm=clients[provider], tools=tools, config=AgentConfig(provider=provider, model=model))
@@ -125,6 +125,6 @@ async def react_loop(question, provider="ollama", model="llama3.2", tools=None, 
 
 try:
     from . import tools  # noqa: F401
-except Exception:
-    pass
+except ImportError:
+    import tools  # noqa: F401
 
