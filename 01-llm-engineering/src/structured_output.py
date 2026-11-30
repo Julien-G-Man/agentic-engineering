@@ -2,7 +2,7 @@ import instructor
 from openai import OpenAI
 from pydantic import BaseModel
 from inference import BaseClient
-from schemas import InferenceResponse
+from .schemas import InferenceResponse
     
 
 def generate_structured(req, schema: type[BaseModel], prompt: str):
@@ -23,7 +23,7 @@ def generate_structured(req, schema: type[BaseModel], prompt: str):
 
 
 async def repair_parse(raw: InferenceResponse, schema: BaseModel, llm: type[BaseClient], base_req, prompt, retries=3):
-    from schemas import InferenceRequest
+    from .schemas import InferenceRequest
 
     for _ in range(retries):
         try:

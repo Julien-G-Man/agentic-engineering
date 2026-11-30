@@ -5,9 +5,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from helpers import count_tokens
-from inference import BaseClient, InferenceRequest, clients
-from tool_runtime import run_tool
+from .helpers import count_tokens
+from .inference import BaseClient, InferenceRequest, clients
+from .tool_runtime import run_tool
 
 ACTION_RE = re.compile(r"Action:\s*(\w+)\s*Action Input:\s*(\{.*\})", re.S)
 
@@ -120,7 +120,7 @@ def get_agent(provider="ollama", model="llama3.2", tools=None):
     try:
         from . import tools as _tools  # noqa: F401
     except ImportError:
-        import tools  # noqa: F401
+        from . import tools  # noqa: F401
     from .tool_runtime import registry
 
     tools = tools if tools is not None else registry

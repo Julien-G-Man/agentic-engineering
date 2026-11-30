@@ -37,25 +37,3 @@ async def run_tool_safe(name, args, timeout=10):
         return await asyncio.wait_for(asyncio.to_thread(run_tool, name, args), timeout)
     except Exception as e:
         return {"error": str(e), "tool": name}
-
-
-
-async def agent_run(req, tools):
-    from inference import OpenAIClient
-    from openai import AsyncOpenAI
-    import json
-
-    client = OpenAIClient()
-    if client._client is None:
-        if not client._api_key:
-            raise RuntimeError("OPENAI_API_KEY not set")
-        client._client = AsyncOpenAI(api_key=client._api_key)
-    messages = list(req.messages)
-    while True:
-        text, tool_calls, *_ = await client.generate_with_tools(req, tools=tools)
-        if not tool_calls:
-            return text
-        for tc in tool_calls:
-            result = run_tool(tc["name"], json.loads(tc["arguments"]))
-            messages.append({"role": "tool", "tool_call_id": tc["call_id"], "content": str(result)})
-        req.messages = messages
