@@ -1,13 +1,13 @@
-import re
-import json
 import asyncio
-from typing import Any
-from pathlib import Path
-from functools import lru_cache
+import json
+import re
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
 from helpers import count_tokens
-from tool_runtime import run_tool, registry
 from inference import BaseClient, InferenceRequest, clients
+from tool_runtime import run_tool
 
 ACTION_RE = re.compile(r"Action:\s*(\w+)\s*Action Input:\s*(\{.*\})", re.S)
 
@@ -22,27 +22,46 @@ class AgentConfig:
 
 
 class Agent:
-    def __init__(self, llm: type[BaseClient] = None, tools=None, config: AgentConfig | None = None):
+    """Planner: decides next thought/action given a prompt."""
+
+    def __init__(self, llm: BaseClient = None, tools=None, config: AgentConfig | None = None):
         self.llm = llm
         self.tools = tools or {}
         self.config = config or AgentConfig()
         if self.llm is None:
             self.llm = clients[self.config.provider]
-        self.trajectory: list[dict[str, Any]] = []
-        self._load_state()
 
-    def _tool_names(self):
+    def tool_names(self):
         if isinstance(self.tools, dict):
             return list(self.tools.keys())
         return [t.get("name") for t in self.tools]
 
+    async def plan(self, prompt):
+        req = InferenceRequest(
+            provider=self.config.provider,
+            model=self.config.model,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=512,
+        )
+        resp = await self.llm.generate(req)
+        return resp.text
+
+
+class AgentExecutor:
+    """Runner: executes the ReAct loop using an Agent."""
+
+    def __init__(self, agent: Agent):
+        self.agent = agent
+        self.trajectory: list[dict[str, Any]] = []
+        self._load_state()
+
     def _load_state(self):
-        if self.config.state_path and Path(self.config.state_path).exists():
-            self.trajectory = json.loads(Path(self.config.state_path).read_text())
+        if self.agent.config.state_path and Path(self.agent.config.state_path).exists():
+            self.trajectory = json.loads(Path(self.agent.config.state_path).read_text())
 
     def _save_state(self):
-        if self.config.state_path:
-            Path(self.config.state_path).write_text(json.dumps(self.trajectory, indent=2))
+        if self.agent.config.state_path:
+            Path(self.agent.config.state_path).write_text(json.dumps(self.trajectory, indent=2))
 
     async def _run_tool_safe(self, name, args, timeout=10):
         try:
@@ -51,20 +70,13 @@ class Agent:
             return {"error": str(e), "tool": name}
 
     async def stream(self, question):
-        tool_names = self._tool_names()
+        tool_names = self.agent.tool_names()
         tool_desc = "\n".join(f"- {name}" for name in tool_names)
         prompt = f"Question: {question}\nAvailable tools:\n{tool_desc}\nThought:"
         tokens = count_tokens([{"role": "user", "content": prompt}])
 
-        for _ in range(self.config.max_steps):
-            req = InferenceRequest(
-                provider=self.config.provider,
-                model=self.config.model,
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=512,
-            )
-            resp = await self.llm.generate(req)
-            out = resp.text
+        for _ in range(self.agent.config.max_steps):
+            out = await self.agent.plan(prompt)
             yield {"type": "thought", "content": out}
             self.trajectory.append({"thought": out})
 
@@ -75,7 +87,7 @@ class Agent:
                 return
 
             match = ACTION_RE.search(out)
-            if not match or tokens > self.config.budget:
+            if not match or tokens > self.agent.config.budget:
                 break
 
             name, raw_args = match.group(1), match.group(2)
@@ -104,27 +116,27 @@ class Agent:
         return answer
 
 
-@lru_cache(maxsize=None)
-def get_agent(provider: str = "ollama", model: str = "llama3.2", tools=None):
-    from inference import clients
-    from tool_runtime import registry
+def get_agent(provider="ollama", model="llama3.2", tools=None):
+    try:
+        from . import tools as _tools  # noqa: F401
+    except ImportError:
+        import tools  # noqa: F401
+    from .tool_runtime import registry
 
     tools = tools if tools is not None else registry
-    return Agent(llm=clients[provider], tools=tools, config=AgentConfig(provider=provider, model=model))
+    agent = Agent(llm=None, tools=tools, config=AgentConfig(provider=provider, model=model))
+    return AgentExecutor(agent)
 
 
+# Backward-compatible wrappers
 async def react_stream(question, provider="ollama", model="llama3.2", tools=None, llm=None, max_steps=8, budget=4000, state_path=None):
     agent = Agent(llm=llm, tools=tools, config=AgentConfig(provider=provider, model=model, max_steps=max_steps, budget=budget, state_path=state_path))
-    async for event in agent.stream(question):
+    executor = AgentExecutor(agent)
+    async for event in executor.stream(question):
         yield event
 
 
 async def react_loop(question, provider="ollama", model="llama3.2", tools=None, llm=None, max_steps=8, budget=4000, state_path=None):
     agent = Agent(llm=llm, tools=tools, config=AgentConfig(provider=provider, model=model, max_steps=max_steps, budget=budget, state_path=state_path))
-    return await agent.run(question)
-
-try:
-    from . import tools  # noqa: F401
-except ImportError:
-    import tools  # noqa: F401
-
+    executor = AgentExecutor(agent)
+    return await executor.run(question)

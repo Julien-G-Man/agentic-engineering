@@ -1,7 +1,7 @@
 import json
 from fastapi import Depends, FastAPI
 from sse_starlette.sse import EventSourceResponse
-from agent import get_agent, Agent
+from agent import get_agent, AgentExecutor
 from tool_runtime import registry
 from . import tools  # noqa: F401  registers tools
 
@@ -9,9 +9,9 @@ app = FastAPI()
 
 
 @app.get("/agent")
-async def agent(q: str, agent: Agent=Depends(get_agent)):
+async def agent(q: str, executor: AgentExecutor=Depends(get_agent)):
     async def gen():
-        async for event in agent.stream(q):
+        async for event in executor.stream(q):
             yield {"event": "message", "data": json.dumps(event)}
 
     return EventSourceResponse(gen())
