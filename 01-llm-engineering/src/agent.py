@@ -10,6 +10,8 @@ from .helpers import count_tokens
 from .inference import BaseClient, InferenceRequest, clients
 from .tool_runtime import run_tool
 
+SYSTEM_PROMPT = "You are a research agent. Use tools when needed. End with a clear Final Answer."
+
 ACTION_RE = re.compile(r"Action:\s*(\w+)\s*Action Input:\s*(\{.*\})", re.S)
 logger = logging.getLogger("agent")
 
@@ -21,6 +23,7 @@ class AgentConfig:
     max_steps: int = 8
     budget: int = 4000
     state_path: str | None = None
+    use_tools: bool = False
 
 
 class Agent:
@@ -38,16 +41,26 @@ class Agent:
             return list(self.tools.keys())
         return [t.get("name") for t in self.tools]
 
-    async def plan(self, prompt):
+    def tool_schemas(self):
+        if isinstance(self.tools, dict):
+            return [v[2] for v in self.tools.values()]
+        return self.tools
+
+    async def plan(self, prompt, use_tools=False):
+        system = SYSTEM_PROMPT
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
         req = InferenceRequest(
             provider=self.config.provider,
             model=self.config.model,
-            messages=[{"role": "user", "content": prompt}],
+            messages=messages,
             max_tokens=512,
         )
+        if use_tools or self.config.use_tools:
+            resp = await self.llm.generate(req, tools=self.tool_schemas())
+            return resp.text, resp.tool_calls
         resp = await self.llm.generate(req)
-        return resp.text
-
+        return resp.text, []
+    
 
 class AgentExecutor:
     """Runner: executes the ReAct loop using an Agent."""
@@ -71,7 +84,8 @@ class AgentExecutor:
         except Exception as e:
             return {"error": str(e), "tool": name}
 
-    async def stream(self, question):
+    async def stream(self, question, use_tools=None):
+        use_tools = self.agent.config.use_tools if use_tools is None else use_tools
         tool_names = self.agent.tool_names()
         tool_desc = "\n".join(f"- {name}" for name in tool_names)
         prompt = f"Question: {question}\nAvailable tools:\n{tool_desc}\nThought:"
@@ -81,9 +95,26 @@ class AgentExecutor:
         logger.info("query=%s model=%s provider=%s tools=%s", question, self.agent.config.model, self.agent.config.provider, tool_names)
 
         for _ in range(self.agent.config.max_steps):
-            out = await self.agent.plan(prompt)
+            out, tool_calls = await self.agent.plan(prompt, use_tools=use_tools)
             yield {"type": "thought", "content": out}
             self.trajectory.append({"thought": out})
+
+            if tool_calls:
+                for tc in tool_calls:
+                    name = tc.get("name")
+                    try:
+                        args = json.loads(tc.get("arguments", "{}"))
+                    except json.JSONDecodeError:
+                        args = {}
+                    if name not in tool_names:
+                        obs = {"error": f"Unknown tool: {name}"}
+                    else:
+                        obs = await self._run_tool_safe(name, args)
+                    yield {"type": "observation", "tool": name, "content": obs}
+                    self.trajectory.append({"action": name, "args": args, "observation": obs})
+                    prompt += f"\nObservation: {obs}\nThought:"
+                    tokens = count_tokens([{"role": "user", "content": prompt}])
+                continue
 
             if "Final Answer:" in out:
                 answer = out.split("Final Answer:")[-1].strip()
@@ -119,23 +150,23 @@ class AgentExecutor:
         self._save_state()
         yield {"type": "final", "content": "No answer"}
 
-    async def run(self, question):
+    async def run(self, question, use_tools=None):
         answer = "No answer"
-        async for event in self.stream(question):
+        async for event in self.stream(question, use_tools=use_tools):
             if event["type"] == "final":
                 answer = event["content"]
         return answer
 
 
-def get_agent(provider="ollama", model="llama3.2", tools=None):
+def get_agent(provider="ollama", model="llama3.2", use_tools=False):
     try:
         from . import tools as _tools  # noqa: F401
     except ImportError:
         from . import tools  # noqa: F401
     from .tool_runtime import registry
 
-    tools = tools if tools is not None else registry
-    agent = Agent(llm=None, tools=tools, config=AgentConfig(provider=provider, model=model))
+    agent_tools = registry if use_tools else None
+    agent = Agent(llm=None, tools=agent_tools, config=AgentConfig(provider=provider, model=model, use_tools=use_tools))
     return AgentExecutor(agent)
 
 

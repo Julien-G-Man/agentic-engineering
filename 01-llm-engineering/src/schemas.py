@@ -5,6 +5,7 @@ class AgentRequest(BaseModel):
     query: str
     provider: str = "ollama"
     model: str = "llama3.2"
+    use_tools: bool = False
 
 
 class Provider(str, Enum):
@@ -26,6 +27,7 @@ class InferenceResponse(BaseModel):
     text: str
     input_tokens: int
     output_tokens: int
+    tool_calls: list[dict] = []
 
 
 class Person(BaseModel):

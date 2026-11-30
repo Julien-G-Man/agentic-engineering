@@ -25,13 +25,14 @@ Week 1 deliverable: a framework-independent AI Research Agent runtime built in p
 │   ├── structured_output.py  # constrained/validated JSON generation
 │   ├── tool_runtime.py       # @tool decorator, registry, safe execution
 │   ├── tools.py              # concrete tools (auto-registered)
-│   └── agent.py              # Agent (planner) + AgentExecutor (runner)
-├── src/main.py               # FastAPI app exposing agent over SSE
+│   ├── agent.py              # Agent (planner) + AgentExecutor (runner)
+│   └── main.py               # FastAPI app exposing agent over SSE
 ├── scripts/
 │   └── run_agent.py          # local entry point
 ├── tests/
 │   ├── conftest.py           # path setup
 │   └── test_agent.py         # tool/runtime tests
+├── run.py                    # run FastAPI server
 └── README.md
 ```
 

@@ -11,10 +11,10 @@ app = FastAPI()
 
 @app.post("/agent")
 async def agent(req: AgentRequest):
-    agent = get_agent(req.provider, req.model)
+    agent = get_agent(req.provider, req.model, req.use_tools)
 
     async def gen():
-        async for event in agent.stream(req.query):
+        async for event in agent.stream(req.query, use_tools=req.use_tools):
             yield {"event": "message", "data": json.dumps(event)}
 
     return EventSourceResponse(gen())
