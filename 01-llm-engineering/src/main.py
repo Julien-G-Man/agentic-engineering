@@ -1,17 +1,20 @@
 import json
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 from sse_starlette.sse import EventSourceResponse
-from agent import get_agent, AgentExecutor
-from tool_runtime import registry
+
+from src.agent import get_agent
+from src.schemas import AgentRequest
 from . import tools  # noqa: F401  registers tools
 
 app = FastAPI()
 
 
-@app.get("/agent")
-async def agent(q: str, executor: AgentExecutor=Depends(get_agent)):
+@app.post("/agent")
+async def agent(req: AgentRequest):
+    agent = get_agent(req.provider, req.model)
+
     async def gen():
-        async for event in executor.stream(q):
+        async for event in agent.stream(req.query):
             yield {"event": "message", "data": json.dumps(event)}
 
     return EventSourceResponse(gen())
@@ -19,4 +22,4 @@ async def agent(q: str, executor: AgentExecutor=Depends(get_agent)):
 
 @app.get("/health")
 def health():
-    return {'status': 'ok', 'message': 'Agent API is live!'}
+    return {"status": "ok", "message": "Agent API is live!"}

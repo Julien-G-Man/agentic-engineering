@@ -1,6 +1,11 @@
 from enum import Enum
 from pydantic import BaseModel
 
+class AgentRequest(BaseModel):
+    query: str
+    provider: str = "ollama"
+    model: str = "llama3.2"
+
 
 class Provider(str, Enum):
     openai = "openai"

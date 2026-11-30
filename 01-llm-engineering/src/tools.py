@@ -1,9 +1,9 @@
+import os
 import math
 from datetime import datetime
-try:
-    from .tool_runtime import tool
-except ImportError:
-    from tool_runtime import tool
+from openai import OpenAI
+
+from .tool_runtime import tool
 
 
 @tool
@@ -22,6 +22,12 @@ def current_time() -> str:
 
 
 @tool
-def search(query: str) -> str:
-    """Mock search tool returning a canned result."""
-    return f"Top result for '{query}': (placeholder)"
+def web_search(query: str) -> str:
+    """Search the web using OpenAI's native web search tool."""
+    client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    resp = client.responses.create(
+        model="gpt-4o-mini",
+        input=query,
+        tools=[{"type": "web_search_preview"}],
+    )
+    return resp.output_text

@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,6 +11,7 @@ from .inference import BaseClient, InferenceRequest, clients
 from .tool_runtime import run_tool
 
 ACTION_RE = re.compile(r"Action:\s*(\w+)\s*Action Input:\s*(\{.*\})", re.S)
+logger = logging.getLogger("agent")
 
 
 @dataclass
@@ -75,6 +77,9 @@ class AgentExecutor:
         prompt = f"Question: {question}\nAvailable tools:\n{tool_desc}\nThought:"
         tokens = count_tokens([{"role": "user", "content": prompt}])
 
+        yield {"type": "log", "content": f"query={question} model={self.agent.config.model} provider={self.agent.config.provider} tools={tool_names}"}
+        logger.info("query=%s model=%s provider=%s tools=%s", question, self.agent.config.model, self.agent.config.provider, tool_names)
+
         for _ in range(self.agent.config.max_steps):
             out = await self.agent.plan(prompt)
             yield {"type": "thought", "content": out}
@@ -87,8 +92,12 @@ class AgentExecutor:
                 return
 
             match = ACTION_RE.search(out)
-            if not match or tokens > self.agent.config.budget:
+            if tokens > self.agent.config.budget:
                 break
+            if not match:
+                self._save_state()
+                yield {"type": "final", "content": out.strip()}
+                return
 
             name, raw_args = match.group(1), match.group(2)
             try:
@@ -96,6 +105,8 @@ class AgentExecutor:
             except json.JSONDecodeError:
                 args = {}
 
+            yield {"type": "log", "content": f"action={name} args={args}"}
+            logger.info("action=%s args=%s", name, args)
             if name not in tool_names:
                 obs = {"error": f"Unknown tool: {name}"}
             else:

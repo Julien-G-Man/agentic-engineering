@@ -1,11 +1,12 @@
 import os
 import httpx
-import asyncio
+from dotenv import load_dotenv
 from openai import AsyncOpenAI
 from anthropic import AsyncAnthropic
 from .helpers import trim_context
 from .schemas import InferenceRequest, InferenceResponse, Provider
 
+load_dotenv()
 
 class BaseClient:
     async def generate(self, req: InferenceRequest)-> InferenceResponse:
@@ -39,10 +40,10 @@ class OllamaClient(BaseClient):
         
 
 class OpenAIClient(BaseClient):
-    def __init__(self, api_key=None):
+    def __init__(self):
         self._client = None
         self._model = "gpt-4o-mini"
-        self._api_key = api_key or os.getenv("OPENAI_API_KEY")
+        self._api_key = os.getenv("OPENAI_API_KEY")
         self._system_prompt = "You're a conversational agent"
     
     async def generate(self, req: InferenceRequest):
@@ -52,6 +53,7 @@ class OpenAIClient(BaseClient):
             self._client = AsyncOpenAI(api_key=self._api_key)
             
         resp = await self._client.responses.create(
+            model=req.model or self._model,
             instructions=self._system_prompt,
             input=trim_context(req.messages, 120000),
             temperature=req.temperature,
@@ -64,11 +66,12 @@ class OpenAIClient(BaseClient):
             output_tokens=resp.usage.output_tokens,
         )
         
-    async def generate_with_tools(self, req, tools=None):
+    async def generate_with_tools(self, req, tools: list = None):
         if self._client is None:
             if not self._api_key:
                 raise RuntimeError("OPENAI_API_KEY not set")
             self._client = AsyncOpenAI(api_key=self._api_key)
+        tools.append({"type": "web_search_preview"})
         resp = await self._client.responses.create(
             instructions=self._system_prompt,
             input=trim_context(req.messages, 120000),
