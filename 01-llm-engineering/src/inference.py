@@ -1,13 +1,14 @@
 import os
 import json
 import httpx
+from pathlib import Path
 from dotenv import load_dotenv
 from openai import AsyncOpenAI
 from anthropic import AsyncAnthropic
 from .helpers import trim_context
 from .schemas import InferenceRequest, InferenceResponse, Provider
 
-load_dotenv()
+load_dotenv(Path(__file__).parent.parent.parent / ".env")
 
 class BaseClient:
     async def generate(self, req: InferenceRequest, tools=None)-> InferenceResponse:
