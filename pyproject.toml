@@ -36,6 +36,7 @@ dependencies = [
     "datasets>=5.0.1",
     "docling>=2.155.0",
     "python-multipart>=0.0.20",
+    "mcp>=2.3.0",
 ]
 
 [project.optional-dependencies]
