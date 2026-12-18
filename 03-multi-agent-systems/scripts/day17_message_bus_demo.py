@@ -1,8 +1,13 @@
 import asyncio
 import os
+import sys
+from pathlib import Path
 
-from multi_agent.message_bus import AgentMessage, RedisStreamsMessageBus
 from redis.asyncio import Redis
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from multi_agent.message_bus import AgentMessage, RedisStreamsMessageBus  # noqa: E402
 
 
 async def main() -> None:

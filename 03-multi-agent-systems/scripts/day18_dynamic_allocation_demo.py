@@ -1,4 +1,8 @@
 import asyncio
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from multi_agent.allocation import (
     AllocationRequest,
@@ -8,7 +12,7 @@ from multi_agent.allocation import (
     TaskPlan,
     WorkerProfile,
     WorkerRegistration,
-)
+)  # noqa: E402
 
 
 class DemoPlanner:
@@ -19,20 +23,20 @@ class DemoPlanner:
             tasks=[
                 PlannedTask(
                     task_id="research",
-                    description="Collect evidence relevant to the objective.",
+                    description=f"Collect evidence relevant to: {objective}",
                     required_capabilities=["research"],
                     priority=5,
                 ),
                 PlannedTask(
                     task_id="analyze",
-                    description="Analyze the evidence and identify implications.",
+                    description=f"Analyze evidence and implications for: {objective}",
                     required_capabilities=["analysis"],
                     dependencies=["research"],
                     priority=4,
                 ),
                 PlannedTask(
                     task_id="recommend",
-                    description="Turn the analysis into a concise recommendation.",
+                    description=f"Recommend an action based on the analysis of: {objective}",
                     required_capabilities=["writing"],
                     dependencies=["analyze"],
                     priority=3,

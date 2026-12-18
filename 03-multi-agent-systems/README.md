@@ -21,8 +21,7 @@ The runnable demo is in `scripts/day15_supervisor_demo.py`. Run it from the
 repository root:
 
 ```powershell
-$env:PYTHONPATH = "03-multi-agent-systems\src"
-python 03-multi-agent-systems\scripts\day15_supervisor_demo.py
+uv run python 03-multi-agent-systems\scripts\day15_supervisor_demo.py
 ```
 
 Run the Day 15 tests:
@@ -108,8 +107,7 @@ the state transitions visible.
 From the repository root, run the script in `scripts/`:
 
 ```powershell
-$env:PYTHONPATH = "03-multi-agent-systems\src"
-python 03-multi-agent-systems\scripts\day16_stateful_demo.py
+uv run python 03-multi-agent-systems\scripts\day16_stateful_demo.py
 ```
 
 The first verification reports a gap. The conditional edge returns control to
@@ -232,8 +230,7 @@ The root Compose file requires the project's `POSTGRES_PASSWORD` and
 `NEO4J_PASSWORD` environment values even when starting only Redis.
 
 ```powershell
-$env:PYTHONPATH = "03-multi-agent-systems\src"
-python 03-multi-agent-systems\scripts\day17_message_bus_demo.py
+uv run python 03-multi-agent-systems\scripts\day17_message_bus_demo.py
 ```
 
 The default connection is `redis://localhost:6379/0`. Set `REDIS_URL` to use a
@@ -345,8 +342,7 @@ behind the same async interface.
 From the repository root:
 
 ```powershell
-$env:PYTHONPATH = "03-multi-agent-systems\src"
-python 03-multi-agent-systems\scripts\day18_dynamic_allocation_demo.py
+uv run python 03-multi-agent-systems\scripts\day18_dynamic_allocation_demo.py
 ```
 
 The script prints the workers the planner can see, then each selected worker,
