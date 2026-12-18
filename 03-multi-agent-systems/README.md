@@ -131,3 +131,121 @@ The Day 16 tests check the important behaviors rather than graph internals:
 follow-up tasks are based on verifier gaps, findings are preserved across
 iterations, sufficient evidence ends the loop, and the round limit prevents
 unbounded retries.
+
+## Day 17: Inter-agent messages with Redis Streams
+
+Days 15 and 16 run agents as in-process functions and LangGraph nodes. Day 17
+introduces a message bus: agents exchange serialized messages through Redis
+instead of calling each other directly. The implementation is
+`src/multi_agent/message_bus.py`; the runnable example is
+`scripts/day17_message_bus_demo.py`.
+
+### Topology and message flow
+
+```text
+                  Redis
+Supervisor ──XADD──> researcher inbox stream
+                         │
+                         └── XREADGROUP ──> Researcher worker
+Supervisor <──XREADGROUP── supervisor inbox stream <──XADD── Researcher
+```
+
+The bus creates one Redis Stream per recipient, such as
+`multiagent:inbox:researcher`. The `recipient` field selects the stream; the
+agent only needs to know the message contract and Redis connection, not the
+implementation or process address of another agent. The Day 17 exercise is a
+standalone transport example: it does not yet replace the in-process calls in
+the Day 15 supervisor or Day 16 graph.
+
+### Message envelope
+
+`AgentMessage` is the explicit communication protocol. Each message contains:
+
+- `message_id`: a unique ID for identifying or deduplicating the message.
+- `task_id`: the larger unit of work this message belongs to, which lets a
+  reply be correlated with the task that triggered it.
+- `sender` and `recipient`: routing identities.
+- `message_type`: one of `task`, `result`, `status`, or `error`.
+- `payload`: the type-specific content.
+- `created_at`: a UTC timestamp for tracing and diagnostics.
+
+Pydantic validates the envelope before publishing and after consuming. A
+malformed stored event raises an error and is not acknowledged, rather than
+being silently dropped. In a real deployment, keep payloads bounded and avoid
+putting secrets or unnecessary personal data in stream entries.
+
+### Redis Streams concepts in the implementation
+
+1. **`XADD` publishes.** `publish()` serializes the Pydantic message and appends
+   it to the recipient's stream. Redis assigns a stream ID (for example,
+   `1712345678901-0`) that orders entries and is returned to the caller.
+2. **A consumer group tracks work.** `ensure_consumer_group()` creates the
+   recipient's group with `MKSTREAM`, so the stream can be created on first
+   use. Repeated setup ignores only Redis's specific `BUSYGROUP` response;
+   other Redis errors still surface.
+3. **`XREADGROUP` delivers new entries.** `consume()` uses the special `>`
+   cursor to ask for entries that have not yet been delivered to this group.
+   `count` limits a batch and `block_ms` lets a worker wait asynchronously for
+   new work instead of repeatedly polling. Set `block_ms=None` for a
+   non-blocking read. Zero is rejected because Redis interprets `BLOCK 0` as
+   “wait forever,” not “do not wait.”
+4. **`XACK` completes work.** A delivery includes its stream ID. The worker
+   acknowledges that ID only after handling succeeds. `acknowledge()` returns
+   `False` if the entry was not pending (for example, it was already acked).
+
+The consumer group is named `agents`, and each recipient has its own stream
+and group. Multiple processes using the *same* recipient group are competing
+consumers: Redis distributes entries among them, it does not broadcast every
+entry to each process. For broadcast semantics, create a separate consumer
+group per independent subscriber.
+
+### Delivery semantics and limitations
+
+Acknowledgement is not exactly-once processing. If a worker handles a message
+but crashes before `XACK`, the entry remains pending; if it is retried, the
+work may happen twice. Handlers should therefore be idempotent, often by
+recording processed `message_id` values. If a worker crashes after receiving
+an entry, another worker must explicitly reclaim pending entries (for example,
+with `XAUTOCLAIM`); this first lesson's `consume()` reads new entries only and
+does not implement pending-entry recovery or a dead-letter stream.
+
+This example also does not trim streams. Production systems need an intentional
+retention and pending-message recovery policy: trimming old entries without
+considering pending work can make recovery difficult. Redis Streams provide
+ordered persisted entries and consumer-group bookkeeping, but durability and
+availability still depend on Redis persistence, replication, and operational
+configuration.
+
+`async` here means Redis network waits yield control to Python's event loop; it
+does not itself make an agent's CPU work parallel. Separate worker processes
+can consume concurrently through the consumer group.
+
+### Run the demo
+
+Start the repository's Redis service, then from the repository root run:
+
+```powershell
+docker compose up -d redis
+```
+
+The root Compose file requires the project's `POSTGRES_PASSWORD` and
+`NEO4J_PASSWORD` environment values even when starting only Redis.
+
+```powershell
+$env:PYTHONPATH = "03-multi-agent-systems"
+python 03-multi-agent-systems\scripts\day17_message_bus_demo.py
+```
+
+The default connection is `redis://localhost:6379/0`. Set `REDIS_URL` to use a
+different Redis instance. The demo sends a task from the supervisor to the
+researcher, reads and acknowledges it, sends a result back, and reads and
+acknowledges the reply. The script closes its Redis client even if an operation
+fails.
+
+The unit tests use a small fake Redis client to exercise routing, group setup,
+message validation, and acknowledgement without needing a running Redis
+server. Run all current multi-agent lessons with:
+
+```powershell
+python -m pytest 03-multi-agent-systems\tests
+```
