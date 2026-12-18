@@ -1,8 +1,8 @@
 import json
 
 import pytest
+from multi_agent.message_bus import AgentMessage, RedisStreamsMessageBus
 from redis.exceptions import ResponseError
-from src.multi_agent.message_bus import AgentMessage, RedisStreamsMessageBus
 
 
 class FakeRedis:

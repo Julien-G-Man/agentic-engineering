@@ -1,8 +1,8 @@
 import asyncio
 import os
 
+from multi_agent.message_bus import AgentMessage, RedisStreamsMessageBus
 from redis.asyncio import Redis
-from src.multi_agent.message_bus import AgentMessage, RedisStreamsMessageBus
 
 
 async def main() -> None:

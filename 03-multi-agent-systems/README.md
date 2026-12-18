@@ -21,7 +21,7 @@ The runnable demo is in `scripts/day15_supervisor_demo.py`. Run it from the
 repository root:
 
 ```powershell
-$env:PYTHONPATH = "03-multi-agent-systems"
+$env:PYTHONPATH = "03-multi-agent-systems\src"
 python 03-multi-agent-systems\scripts\day15_supervisor_demo.py
 ```
 
@@ -108,7 +108,7 @@ the state transitions visible.
 From the repository root, run the script in `scripts/`:
 
 ```powershell
-$env:PYTHONPATH = "03-multi-agent-systems"
+$env:PYTHONPATH = "03-multi-agent-systems\src"
 python 03-multi-agent-systems\scripts\day16_stateful_demo.py
 ```
 
@@ -232,7 +232,7 @@ The root Compose file requires the project's `POSTGRES_PASSWORD` and
 `NEO4J_PASSWORD` environment values even when starting only Redis.
 
 ```powershell
-$env:PYTHONPATH = "03-multi-agent-systems"
+$env:PYTHONPATH = "03-multi-agent-systems\src"
 python 03-multi-agent-systems\scripts\day17_message_bus_demo.py
 ```
 
@@ -249,3 +249,109 @@ server. Run all current multi-agent lessons with:
 ```powershell
 python -m pytest 03-multi-agent-systems\tests
 ```
+
+## Day 18: Dynamic task allocation and worker bidding
+
+Day 18 asks a different question from the previous lessons: after receiving a
+large objective, how do we break it into work, respect task dependencies, and
+choose an appropriate worker for each task? The implementation is
+`src/multi_agent/allocation.py`; the runnable lesson is
+`scripts/day18_dynamic_allocation_demo.py`.
+
+### The planner-worker graph
+
+```text
+START -> plan -> allocate -> capable worker nodes
+                       ^             |
+                       +-------------+
+                       |
+                  all tasks done
+                       v
+                   finalize -> END
+```
+
+The graph has four kinds of nodes:
+
+- **`plan`** asks the injected `TaskPlanner` to turn the objective into a
+  `TaskPlan`. The plan is a DAG: each task has an ID, a description, required
+  capabilities, a priority, and zero or more dependency IDs.
+- **`allocate`** finds tasks whose dependencies have all completed. It gathers
+  bids from currently eligible workers, chooses a worker for each ready task,
+  and records those assignments.
+- **Worker nodes** execute the assigned task and return a `TaskResult`. Each
+  worker node is registered with LangGraph under its `worker_id`; LangGraph's
+  `Send` API routes each individual assignment to the chosen worker node.
+  Several ready tasks can be sent in the same graph step, so independent work
+  can run concurrently.
+- **`finalize`** orders results by the planner's task order and creates the
+  final response after all tasks have completed.
+
+After worker results are merged into shared state, the graph returns to
+`allocate`. That node can now see which tasks completed and which dependent
+tasks have become ready. The loop ends when the number of results matches the
+number of planned tasks. `TaskPlan` validates unique IDs, known dependencies,
+and acyclic dependencies before any worker runs; this prevents a malformed
+plan from creating a scheduler loop that can never make progress.
+
+### How the allocation decision works
+
+Each `WorkerProfile` advertises capabilities with a proficiency level from 1
+to 5 and a `max_concurrency`. A worker is eligible only when it has *all* the
+capabilities required by a task and has capacity left in the current dispatch
+batch. If no worker can cover a task, the workflow raises an explicit error
+instead of silently skipping the work.
+
+For each ready task, eligible workers submit a simple, locally computed bid:
+
+```text
+bid = mean(proficiency for required capabilities)
+      - 0.25 * (already assigned in this batch / max_concurrency)
+```
+
+Higher proficiency raises a bid; assigning another task in the same batch
+lowers it. The scheduler processes higher-priority tasks first, then selects
+the highest bid, breaking ties by worker ID for repeatable results. The
+selected score and a human-readable rationale are kept in each
+`TaskAssignment`, so the demo can show *why* a worker was selected.
+
+This is a deliberately small **centralized bidding** example, not a market or
+a negotiation between autonomous worker models. The workers advertise static
+capability metadata; the allocator computes their bids. Later, workers could
+quote dynamic cost, latency, or availability, but those signals need clear
+units and trust rules before they should affect assignment.
+
+### State and dependency hand-off
+
+The graph state keeps the objective and plan, current dispatch batch, prior
+assignments, completed results, and final answer. `assignments` and `results`
+use `operator.add` reducers, so each scheduler/worker update is appended to
+history. Current assignments are replaced each time allocation runs.
+
+When a task becomes ready, its `TaskAssignment` includes the results of its
+declared prerequisites. A worker therefore receives the context it needs
+without having to query global state or call the previous worker directly.
+The demo's `research -> analyze -> recommend` chain makes this explicit:
+research completes first, its result is passed to analysis, and that result is
+then passed to the recommendation worker.
+
+The example planner is deterministic so the lesson runs without model
+credentials. A model-backed planner can implement `TaskPlanner`, but its
+generated plan must still pass the same structural validation. The demo
+workers are also simple functions; real workers can call tools or models
+behind the same async interface.
+
+### Run the Day 18 demo
+
+From the repository root:
+
+```powershell
+$env:PYTHONPATH = "03-multi-agent-systems\src"
+python 03-multi-agent-systems\scripts\day18_dynamic_allocation_demo.py
+```
+
+The script prints the workers the planner can see, then each selected worker,
+bid score, and rationale, followed by task results in dependency-plan order.
+The Day 18 tests cover capability-based selection, dependency ordering and
+context hand-off, concurrent independent tasks within worker capacity,
+invalid dependency graphs, and the explicit failure when no worker is
+qualified.

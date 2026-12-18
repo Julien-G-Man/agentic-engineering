@@ -1,6 +1,6 @@
 import asyncio
 
-from src.multi_agent.stateful import (
+from multi_agent.stateful import (
     ResearchFinding,
     StatefulAnalysisRequest,
     StatefulDecisionSupport,

@@ -1,11 +1,11 @@
 import asyncio
 
-from src.multi_agent.models import (
+from multi_agent.models import (
     AgentAssignment,
     DecisionSupportRequest,
     SupervisorPlan,
 )
-from src.multi_agent.supervisor import AgentTask, DecisionSupportSystem
+from multi_agent.supervisor import AgentTask, DecisionSupportSystem
 
 
 class DemoRouter:

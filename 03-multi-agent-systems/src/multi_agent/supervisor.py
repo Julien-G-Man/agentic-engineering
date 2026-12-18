@@ -4,7 +4,7 @@ from typing import Annotated, Protocol, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
-from src.multi_agent.models import (
+from multi_agent.models import (
     AgentAssignment,
     AgentFinding,
     DecisionSupportRequest,
