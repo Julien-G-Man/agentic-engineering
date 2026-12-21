@@ -1,7 +1,7 @@
 import asyncio
 
 import pytest
-from multi_agent.models import (
+from multi_agent.models.agent import (
     AgentAssignment,
     DecisionSupportRequest,
     SupervisorPlan,

@@ -1,8 +1,8 @@
 import pytest
-from multi_agent.stateful import (
+from multi_agent.stateful import StatefulDecisionSupport
+from multi_agent.models.stateful import (
     ResearchFinding,
     StatefulAnalysisRequest,
-    StatefulDecisionSupport,
     VerificationResult,
 )
 

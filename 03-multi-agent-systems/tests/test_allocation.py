@@ -1,14 +1,16 @@
 import asyncio
 
 import pytest
-from multi_agent.allocation import (
+from multi_agent.models.allocation import (
     AllocationRequest,
     PlannedTask,
-    PlannerWorkerSystem,
     TaskAssignment,
     TaskPlan,
     WorkerProfile,
-    WorkerRegistration,
+)
+from multi_agent.allocation import (
+    PlannerWorkerSystem, 
+    WorkerRegistration
 )
 
 

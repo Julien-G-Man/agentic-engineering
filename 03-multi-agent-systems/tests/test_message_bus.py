@@ -1,7 +1,8 @@
 import json
 
 import pytest
-from multi_agent.message_bus import AgentMessage, RedisStreamsMessageBus
+from multi_agent.models.message_bus import AgentMessage
+from multi_agent.message_bus import RedisStreamsMessageBus
 from redis.exceptions import ResponseError
 
 
