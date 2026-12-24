@@ -375,18 +375,19 @@ will make exactly two provider requests. Framework-managed agent loops may
 make extra model requests; the benchmark reports the request count each
 framework exposes so that overhead is visible instead of assumed away.
 
-The shared request, prompt wording, model adapter, and measurement result type
-are in `src/multi_agent/comparison.py`. The framework implementations are:
+The comparison-only code is grouped in `src/multi_agent/comparison/`. Shared
+requests, prompts, model adapter, and measurement result types are in
+`common.py`; the framework implementations are:
 
-- `src/multi_agent/langgraph_comparison.py`: a compiled graph with explicit
+- `langgraph.py`: a compiled graph with explicit
   `research -> analyze` nodes and shared typed state. Each node makes a direct
   OpenAI Responses API call, so the control flow and token accounting are
   visible in our code.
-- `src/multi_agent/agents_sdk_comparison.py`: two `Agent`s run sequentially
+- `agents_sdk.py`: two `Agent`s run sequentially
   through `Runner.run`. The application explicitly passes the researcher's
   result to the analyst; the SDK supplies the agent execution loop and
   per-run usage accounting.
-- `src/multi_agent/crewai_comparison.py`: two agents and two dependent tasks
+- `crewai.py`: two agents and two dependent tasks
   are put in a sequential `Crew`. CrewAI handles the task context hand-off and
   reports aggregated usage in its output.
 

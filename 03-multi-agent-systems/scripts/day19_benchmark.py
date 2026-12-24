@@ -7,11 +7,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from multi_agent.comparison import (
+from multi_agent.comparison.common import (
     MODEL_NAME,
     ResearchPipelineRequest,
 )
-from multi_agent.langgraph_comparison import LangGraphComparison
+from multi_agent.comparison.langgraph import LangGraphComparison
 
 
 def parse_args() -> argparse.Namespace:
@@ -68,8 +68,8 @@ def print_results(results) -> None:
 async def main() -> None:
     args = parse_args()
     try:
-        from multi_agent.agents_sdk_comparison import AgentsSDKComparison
-        from multi_agent.crewai_comparison import CrewAIComparison
+        from multi_agent.comparison.agents_sdk import AgentsSDKComparison
+        from multi_agent.comparison.crewai import CrewAIComparison
     except ImportError as error:
         raise RuntimeError(
             "Run this benchmark using its isolated Python 3.13 project: "

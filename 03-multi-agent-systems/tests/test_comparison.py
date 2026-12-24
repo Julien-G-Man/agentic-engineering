@@ -1,11 +1,11 @@
 import pytest
-from multi_agent.comparison import (
+from multi_agent.comparison.common import (
     ANALYSIS_INSTRUCTIONS,
     RESEARCH_INSTRUCTIONS,
     ModelCall,
     ResearchPipelineRequest,
 )
-from multi_agent.langgraph_comparison import LangGraphComparison
+from multi_agent.comparison.langgraph import LangGraphComparison
 
 
 class FakeTextModel:

@@ -1,5 +1,6 @@
 from crewai import LLM, Agent, Crew, Process, Task
-from multi_agent.comparison import (
+
+from .common import (
     ANALYSIS_INSTRUCTIONS,
     MODEL_NAME,
     RESEARCH_INSTRUCTIONS,

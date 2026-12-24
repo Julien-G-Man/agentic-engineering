@@ -1,7 +1,8 @@
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
-from multi_agent.comparison import (
+
+from .common import (
     ANALYSIS_INSTRUCTIONS,
     RESEARCH_INSTRUCTIONS,
     OpenAITextModel,
