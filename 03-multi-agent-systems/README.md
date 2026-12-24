@@ -351,3 +351,97 @@ The Day 18 tests cover capability-based selection, dependency ordering and
 context hand-off, concurrent independent tasks within worker capacity,
 invalid dependency graphs, and the explicit failure when no worker is
 qualified.
+
+## Day 19: Comparing orchestration frameworks
+
+Day 19 compares LangGraph, the OpenAI Agents SDK, and CrewAI by implementing
+the **same small workflow** in each framework. This keeps the question useful:
+we compare different orchestration abstractions, rather than changing the
+agent roles or task at the same time.
+
+### Shared workflow
+
+Each implementation receives the same topic and source notes, then performs
+two logical stages:
+
+1. A **researcher** extracts relevant facts and gaps from the supplied notes.
+   The examples do not browse the web or retrieve external sources.
+2. An **analyst** receives the same source notes plus the researcher's output
+   and produces a cautious assessment that separates evidence from
+   uncertainty.
+
+These are two logical agent/task stages, not a promise that every framework
+will make exactly two provider requests. Framework-managed agent loops may
+make extra model requests; the benchmark reports the request count each
+framework exposes so that overhead is visible instead of assumed away.
+
+The shared request, prompt wording, model adapter, and measurement result type
+are in `src/multi_agent/comparison.py`. The framework implementations are:
+
+- `src/multi_agent/langgraph_comparison.py`: a compiled graph with explicit
+  `research -> analyze` nodes and shared typed state. Each node makes a direct
+  OpenAI Responses API call, so the control flow and token accounting are
+  visible in our code.
+- `src/multi_agent/agents_sdk_comparison.py`: two `Agent`s run sequentially
+  through `Runner.run`. The application explicitly passes the researcher's
+  result to the analyst; the SDK supplies the agent execution loop and
+  per-run usage accounting.
+- `src/multi_agent/crewai_comparison.py`: two agents and two dependent tasks
+  are put in a sequential `Crew`. CrewAI handles the task context hand-off and
+  reports aggregated usage in its output.
+
+This is intentionally a **code-orchestrated** Agents SDK example rather than
+an LLM-selected handoff. The execution order is fixed in all three versions,
+making task stages easier to compare. The work is a small
+framework-comparison exercise, not yet the full decision-support platform:
+there is no dynamic task allocation, Redis transport, external research tool,
+or independent claim verifier in this benchmark.
+
+### What the benchmark measures
+
+`scripts/day19_benchmark.py` runs each implementation several times and
+reports average end-to-end wall-clock latency, model request count, input
+tokens, output tokens, total tokens, plus median latency. It rotates which
+framework runs first on each repetition to reduce systematic ordering bias.
+It also prints one answer from each implementation so you can manually
+compare whether each respected the source notes and expressed uncertainty.
+
+Token counts come from provider usage reported by the model calls. They include
+the prompts sent and generated responses, so differences can reflect how each
+framework formats instructions and task context. They are **not a direct
+measurement of framework-internal overhead**: LangGraph does not make an
+extra model call merely to orchestrate this graph, while manager-style
+orchestration could. Latency includes framework work and remote API time.
+Network conditions, provider load, model variability, and rate limits make a
+few runs an illustrative measurement rather than a rigorous performance
+claim. Use more repetitions and repeat the benchmark at different times for
+stronger evidence.
+
+The benchmark makes real, billable OpenAI calls. Set `OPENAI_API_KEY` before
+running it, use a small `--runs` count first, and keep the model the same for
+all three implementations. No live calls are made by the unit tests.
+
+### Install and run
+
+The comparison has a small, isolated environment in `day19/pyproject.toml`.
+This is important because CrewAI currently requires Python below 3.14 and an
+MCP SDK version that conflicts with the root project's MCP dependency. Keeping
+the frameworks isolated avoids changing the environments used by the other
+curriculum weeks. Run this comparison with Python 3.13:
+
+```powershell
+uv run --project 03-multi-agent-systems\day19 --python 3.13 python 03-multi-agent-systems\scripts\day19_benchmark.py --runs 3
+```
+
+Set `OPENAI_MODEL` or pass `--model` to select another model supported by your
+OpenAI account. You can also change the sample topic and notes with
+`--topic` and `--source-notes`. The script requires the isolated Day 19 environment and `OPENAI_API_KEY`; it
+reports those requirements rather than silently skipping a framework.
+
+The focused unit test uses a fake text model to prove that the LangGraph
+research result reaches analysis and that both nodes' token usage is
+aggregated. Test the whole repository with:
+
+```powershell
+uv run pytest -q
+```
