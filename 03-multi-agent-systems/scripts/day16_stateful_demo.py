@@ -9,7 +9,7 @@ from multi_agent.stateful import (
     StatefulAnalysisRequest,
     StatefulDecisionSupport,
     VerificationResult,
-)  # noqa: E402
+)
 
 
 class DemoResearcher:

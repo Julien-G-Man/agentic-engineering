@@ -1,0 +1,14 @@
+[project]
+name = "agentic-engineering-week3-day19"
+version = "0.1.0"
+description = "Isolated dependencies for the Week 3 framework comparison"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "crewai>=1.15.54",
+    "langgraph>=0.1.1",
+    "openai>=1.30.0,<3",
+    "openai-agents>=0.20.0,<0.21.0",
+]
+
+[tool.uv]
+package = false

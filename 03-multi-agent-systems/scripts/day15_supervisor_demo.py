@@ -8,8 +8,8 @@ from multi_agent.models import (
     AgentAssignment,
     DecisionSupportRequest,
     SupervisorPlan,
-)  # noqa: E402
-from multi_agent.supervisor import AgentTask, DecisionSupportSystem  # noqa: E402
+)
+from multi_agent.supervisor import AgentTask, DecisionSupportSystem
 
 
 class DemoRouter:

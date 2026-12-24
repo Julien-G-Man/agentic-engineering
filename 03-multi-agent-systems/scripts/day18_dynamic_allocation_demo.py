@@ -12,7 +12,7 @@ from multi_agent.allocation import (
     TaskPlan,
     WorkerProfile,
     WorkerRegistration,
-)  # noqa: E402
+)
 
 
 class DemoPlanner:
