@@ -462,3 +462,87 @@ aggregated. Test the whole repository with:
 ```powershell
 uv run pytest -q
 ```
+
+## Day 20: Agent-to-Agent protocol
+
+Days 15-19 built orchestration and communication inside our application.
+Day 20 moves one agent behind an HTTP service so a different process can
+discover and invoke it using the A2A protocol.
+
+```text
+A2A client
+    | GET /.well-known/agent-card.json
+    | JSON-RPC message/send
+    v
+FastAPI + A2A request handler
+    |
+    v
+ResearchNotesExecutor --> completed Task with a notes Artifact
+```
+
+### Follow one request through the service
+
+1. **The Agent Card advertises a contract.** `create_agent_card()` describes
+   the agent, its text input/output modes, the `research-notes` skill, and the
+   JSON-RPC endpoint. This is discovery metadata, not proof that the agent is
+   trustworthy or capable.
+2. **The client discovers before calling.** The demo uses
+   `A2ACardResolver` to fetch the public card, then `ClientFactory` creates a
+   client from the card. The client sends an A2A message using the endpoint
+   and transport the card advertises.
+3. **The server handles the protocol.** `A2AFastAPIApplication` exposes the
+   card route and JSON-RPC endpoint. `DefaultRequestHandler` receives the
+   `message/send` request, manages the protocol-level task, and delegates
+   actual work to `ResearchNotesExecutor`.
+4. **The executor does the agent's work.** It reads the caller's text, marks
+   the task working, adds a result Artifact, then marks the task completed.
+   Empty input returns a failed task instead of a success-shaped response.
+   `InMemoryTaskStore` lets the request handler track task state for this
+   running process.
+
+An A2A **Message** carries communication; a **Task** represents the unit of
+work and its lifecycle; an **Artifact** carries the completed result. The SDK
+handles the JSON-RPC envelope, request routing, and task bookkeeping. The
+executor is still our code.
+
+### What this demo deliberately does not do
+
+The `ResearchNotesExecutor` is deterministic: it returns caller-supplied notes
+with a label that they have not been independently verified. It does not
+browse the web, call an LLM, or claim to be doing independent research. This
+keeps the exercise focused on the network protocol and avoids API credentials
+or usage costs.
+
+The server binds to `127.0.0.1` and uses plain HTTP for local learning. A2A
+discovery and JSON-RPC do not, by themselves, authenticate a caller or encrypt
+traffic. A deployed service needs HTTPS plus an authentication and
+authorization policy, and clients must treat remote Agent Cards as untrusted
+input.
+
+This lesson uses `a2a-sdk` 0.3.x and its A2A protocol 0.3 schema in an isolated
+Python 3.13 environment. It does not add A2A dependencies to the root project.
+
+### Run the service and discover it
+
+In the first terminal, start the service from the repository root:
+
+```powershell
+uv run --project 03-multi-agent-systems\day20 --python 3.13 python 03-multi-agent-systems\scripts\day20_a2a_server.py
+```
+
+In a second terminal, discover the card and send a message:
+
+```powershell
+uv run --project 03-multi-agent-systems\day20 --python 3.13 python 03-multi-agent-systems\scripts\day20_a2a_client.py
+```
+
+The client prints the discovered skill and the returned Task, including its
+status and result Artifact. Pass `--message "..."` to send different notes or
+`--url http://127.0.0.1:8765` to discover a service at another base URL.
+
+The protocol integration tests run without starting a separate server or
+making external calls:
+
+```powershell
+uv run --project 03-multi-agent-systems\day20 --python 3.13 pytest -q 03-multi-agent-systems\tests\test_a2a_lesson.py
+```
