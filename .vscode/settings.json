@@ -4,6 +4,8 @@
     "${workspaceFolder}/03-multi-agent-systems/day20/src",
     "${workspaceFolder}/03-multi-agent-systems/day20/.venv/Lib/site-packages",
     "${workspaceFolder}/03-multi-agent-systems/day20/.venv/lib/site-packages",
+    "${workspaceFolder}/03-multi-agent-systems/day21/.venv/Lib/site-packages",
+    "${workspaceFolder}/03-multi-agent-systems/day21/.venv/lib/site-packages",
     "${workspaceFolder}/03-multi-agent-systems/day19/.venv/Lib/site-packages",
     "${workspaceFolder}/03-multi-agent-systems/day19/.venv/lib/site-packages"
   ]
