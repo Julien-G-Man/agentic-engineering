@@ -417,6 +417,22 @@ few runs an illustrative measurement rather than a rigorous performance
 claim. Use more repetitions and repeat the benchmark at different times for
 stronger evidence.
 
+#### Example observation
+
+One illustrative run with `gpt-4o-mini` and `--runs 3` produced these results:
+
+| Framework | Average latency (s) | Average requests | Average input tokens | Average output tokens | Average total tokens | Median latency (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| LangGraph | 11.58 | 2.0 | 300.7 | 349.0 | 649.7 | 9.93 |
+| OpenAI Agents SDK | 8.14 | 2.0 | 318.7 | 352.0 | 670.7 | 8.97 |
+| CrewAI | 7.42 | 8.0 | 1676.0 | 1220.7 | 2896.7 | 7.43 |
+
+In this particular run, CrewAI reported more model requests and token usage,
+while also having the lowest measured latency. Treat that as an observation
+about this run, not a general framework ranking; repeat the benchmark under
+your own conditions before drawing conclusions. These numbers are example
+output, not values that tests or future runs are expected to match.
+
 The benchmark makes real, billable OpenAI calls. Set `OPENAI_API_KEY` before
 running it, use a small `--runs` count first, and keep the model the same for
 all three implementations. No live calls are made by the unit tests.
