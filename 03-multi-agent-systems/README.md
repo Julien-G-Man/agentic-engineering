@@ -546,3 +546,89 @@ making external calls:
 ```powershell
 uv run --project 03-multi-agent-systems\day20 --python 3.13 pytest -q 03-multi-agent-systems\tests\test_a2a_lesson.py
 ```
+
+## Day 21: Measuring sequential and parallel agent work
+
+Day 21 measures the execution topology, not model quality. Three simulated
+workers run the same objective using controlled async delays. The benchmark
+compares three ways to execute those independent tasks:
+
+```text
+Sequential baseline                 asyncio.gather
+worker 1 -> worker 2 -> worker 3    worker 1 ---+
+                                               +--> results
+                                    worker 2 ---+
+                                    worker 3 ---+
+
+LangGraph
+START -> worker 1 ---+
+      -> worker 2 ---+-> aggregate -> END
+      -> worker 3 ---+
+```
+
+### Why compare these three?
+
+1. **Sequential** awaits each worker before starting the next. With delays of
+   0.12, 0.20, and 0.16 seconds, its work time is approximately their sum.
+2. **`asyncio.gather`** starts all three coroutines and waits for all results.
+   Since these workers simulate I/O with `asyncio.sleep`, its work time is
+   approximately the slowest worker's delay.
+3. **LangGraph parallel branches** starts independent graph nodes from
+   `START`. The aggregate node waits for all worker nodes, then combines their
+   results. The graph's scheduling and state-merge work adds overhead compared
+   with calling `gather` directly.
+
+The graph stores each worker result in a list field annotated with the
+`operator.add` reducer. This is the shared-state rule that lets sibling nodes
+return updates to the same field without overwriting one another. The
+multi-source edge to `aggregate` is a join: aggregation cannot run until every
+worker branch has completed.
+
+The benchmark runs the same workers and input through each strategy, verifies
+that all strategies return identical results, rotates their order between
+repetitions, and reports mean latency, median latency, and median speedup
+relative to sequential execution. The LangGraph is compiled before timing, so
+the graph measurements time invocations rather than graph construction.
+
+### What the numbers mean (and don't mean)
+
+`asyncio.gather` and LangGraph overlap **I/O waits**; they do not make
+CPU-bound Python work execute simultaneously on multiple cores. This exercise
+uses simulated delays to isolate scheduling behavior. Real agents can have
+unequal network times, rate limits, retries, model costs, and dependencies.
+Only independent tasks can safely run at the same time; a task that needs
+another worker's result must wait for that dependency.
+
+These are local timing measurements, not a universal framework ranking.
+`perf_counter` measures elapsed wall-clock time, which varies with machine
+load and scheduling. More repetitions make the summary less sensitive to one
+noisy run, but do not replace a realistic workload benchmark. No live model or
+paid API is used.
+
+### Run the benchmark and tests
+
+The isolated `day21/` environment supplies LangGraph and Matplotlib without
+changing root dependencies. From the repository root, run:
+
+```powershell
+uv run --project 03-multi-agent-systems\day21 --python 3.13 python 03-multi-agent-systems\scripts\day21_parallel_benchmark.py --runs 5
+```
+
+To also save a median-latency chart to the repository-root
+`assets/day21_latency.png`, add
+`--plot`. Test the concurrency behavior with:
+
+```powershell
+uv run --project 03-multi-agent-systems\day21 --python 3.13 pytest -q 03-multi-agent-systems\tests\test_benchmarking.py
+```
+
+The chart below is a five-run sample from this environment. It plots median
+latency; future runs will produce different values.
+
+| Strategy | Mean latency (s) | Median latency (s) | Speedup vs. sequential |
+|---|---:|---:|---:|
+| Sequential | 0.502 | 0.501 | 1.00x |
+| `asyncio.gather` | 0.204 | 0.203 | 2.47x |
+| LangGraph parallel | 0.228 | 0.227 | 2.21x |
+
+![Day 21 median-latency benchmark](../assets/day21_latency.png)
