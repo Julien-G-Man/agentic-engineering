@@ -1,5 +1,12 @@
 # Week 2 - Context Engineering
 
+## Week 2 project: Keystone
+
+The complete project delivered for Week 2 is
+[Keystone](https://github.com/Julien-G-Man/keystone), maintained in a separate
+repository. This folder contains the curriculum's learning notes and exercises;
+Keystone is the standalone project built from that work.
+
 ## Day 8: Embeddings and vector search
 
 The embedding layer turns document text and search queries into vectors.
