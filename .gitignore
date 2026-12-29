@@ -4,3 +4,4 @@ __pycache__
 .pytest_cache
 ignore
 local.py
+02-context-engineering/models/
