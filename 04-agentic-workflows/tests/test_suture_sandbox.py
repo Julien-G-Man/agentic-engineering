@@ -100,3 +100,10 @@ def test_skipping_a_test_does_not_count_as_passing():
     raw = {"exit_code": 0, "timed_out": False, "output": "1 passed, 1 skipped in 0.01s"}
     assert not interpret(raw, expected_tests=2).passed
     assert interpret(raw, expected_tests=1).passed
+
+
+def test_partial_passes_are_counted():
+    raw = {"exit_code": 1, "timed_out": False, "output": "2 failed, 1 passed in 0.03s"}
+    result = interpret(raw, expected_tests=3)
+    assert result.passed_count == 1
+    assert not result.passed

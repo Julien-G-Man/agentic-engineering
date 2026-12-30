@@ -30,7 +30,9 @@ def interpret(raw: dict, expected_tests: int) -> TestRun:
     output = raw["output"]
     # Exit code 0 is not enough: a module calling os._exit(0) on import would
     # also produce it. Pytest must also report every test as passed.
-    summary = re.findall(r"^(\d+) passed.* in [\d.]+s", output, flags=re.MULTILINE)
+    summary = re.findall(
+        r"^(?:\d+ failed, )?(\d+) passed.* in [\d.]+s", output, flags=re.MULTILINE
+    )
     passed_count = int(summary[-1]) if summary else 0
     passed = (
         raw["exit_code"] == 0
@@ -41,6 +43,7 @@ def interpret(raw: dict, expected_tests: int) -> TestRun:
         passed=passed,
         exit_code=raw["exit_code"],
         timed_out=raw["timed_out"],
+        passed_count=passed_count,
         failures=re.findall(r"^(?:FAILED|ERROR) (.+)$", output, flags=re.MULTILINE),
         output=output,
     )

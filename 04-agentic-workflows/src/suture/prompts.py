@@ -49,6 +49,20 @@ def attempt_text(attempt: Attempt) -> str:
     )
 
 
+def history_text(best: Attempt, latest: Attempt) -> str:
+    """Show the best attempt as the base, and a worse latest one as a warning."""
+    if best.number == latest.number:
+        return attempt_text(latest)
+    return "\n\n".join(
+        [
+            f"Attempt {best.number} is the best so far. Start from its code:",
+            attempt_text(best),
+            f"Attempt {latest.number} was worse. Do not repeat its mistake:",
+            attempt_text(latest),
+        ]
+    )
+    
+    
 def reflections_text(reflections: list[Reflection]) -> str:
     lines = [
         f"{number}. Failed because: {item.why_it_failed} Next: {item.next_change}"

@@ -2,12 +2,14 @@ import pytest
 from suture import prompts
 from suture.graph import FixAgent
 from suture.llm import describe_fields
-from suture.models import CodeDraft, Incident, Plan, Reflection, Status, TestRun
+from suture.models import CodeDraft, Incident, Plan, Reflection, Status, TestRun, TestDispute
 
 INCIDENT = Incident(
-    error_report="add is wrong", module_name="calc", source="broken", tests="tests"
+    error_report="add is wrong: add must\nreturn the sum",
+    module_name="calc",
+    source="broken",
+    tests="tests",
 )
-
 
 def failed(reason: str) -> TestRun:
     return TestRun(passed=False, exit_code=1, failures=[reason], output=reason)
@@ -98,12 +100,49 @@ async def test_attempt_limit_stops_without_a_wasted_reflection():
     assert model.steps[-1] == "CodeDraft"
 
 
+def dispute(quote: str) -> TestDispute:
+    return TestDispute(test_name="test_a", report_quote=quote, explanation="why")
+
+def failing(*names: str, passed_count: int = 0) -> TestRun:
+    failures = [f"test_calc.py::{name} - assert 1 == 2" for name in names]
+    return TestRun(
+        passed=False, exit_code=1, failures=failures, passed_count=passed_count
+    )
+
+
 @pytest.mark.asyncio
-async def test_dispute_is_only_accepted_after_two_attempts():
-    model = ScriptedModel(dispute="the report says 5, the test expects 6")
-    result = await fix(model, failed("original"), failed("a"), failed("b"))
+async def test_supported_dispute_is_accepted_after_two_attempts():
+    model = ScriptedModel(dispute("add must return the sum"))
+    result = await fix(model, failed("original"), failing("test_a"), failing("test_a"))
     assert result.status is Status.TEST_DISPUTED
     assert len(result.attempts) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("quote", "failing_tests"),
+    [
+        ("this is not in the report", ["test_a"]),
+        ("add must return the sum", ["test_a", "test_b"]),
+    ],
+    ids=["invented quote", "other tests fail too"],
+)
+async def test_unsupported_dispute_is_ignored(quote, failing_tests):
+    model = ScriptedModel(dispute(quote))
+    run = failing(*failing_tests)
+    result = await fix(model, failed("original"), run, run, run, max_attempts=3)
+    assert result.status is Status.OUT_OF_ATTEMPTS
+
+
+@pytest.mark.asyncio
+async def test_next_attempt_starts_from_the_best_one_not_the_latest():
+    model = ScriptedModel()
+    better = failing("test_a", passed_count=2)
+    worse = failing("test_a", "test_b", passed_count=1)
+    await fix(model, failed("original"), better, worse, PASSED)
+    final_prompt = model.calls[-1][1]
+    assert "Attempt 1 is the best so far" in final_prompt
+    assert "Attempt 2 was worse" in final_prompt
 
 
 @pytest.mark.asyncio

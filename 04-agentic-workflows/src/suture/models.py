@@ -24,6 +24,7 @@ class TestRun(Contract):
     passed: bool
     exit_code: int
     timed_out: bool = False
+    passed_count: int = 0
     failures: list[str] = Field(default_factory=list)
     output: str = ""
 
@@ -33,6 +34,15 @@ class TestRun(Contract):
         if self.timed_out:
             return ("timeout",)
         return tuple(sorted(self.failures)) or (f"exit {self.exit_code}",)
+
+    @property
+    def failed_tests(self):
+        """Just the test names: "test_x.py::test_a - assert 1 == 2" -> "test_a"."""
+        return {
+            failure.split("::", 1)[1].split(" - ")[0].split("[")[0]
+            for failure in self.failures
+            if "::" in failure
+        }       
 
 
 # The next three are filled in by the model.
@@ -48,12 +58,23 @@ class CodeDraft(Contract):
     )
 
 
+class TestDispute(Contract):
+    __test__ = False
+
+    test_name: str = Field(min_length=1)
+    report_quote: str = Field(min_length=15)
+    explanation: str = Field(min_length=1)
+    
+    
 class Reflection(Contract):
     why_it_failed: str = Field(min_length=1, description="In 1-2 sentences")
     next_change: str = Field(min_length=1, description="In 1-2 sentences")
-    test_dispute: str | None = Field(
+    test_dispute: TestDispute | None = Field(
         default=None,
-        description="Evidence that the test contradicts the error report, else null",
+        description=(
+            "Usually null. Only if a test contradicts the error report: test_name, "
+            "report_quote (copied exactly from the report) and explanation"
+        ),
     )
 
 

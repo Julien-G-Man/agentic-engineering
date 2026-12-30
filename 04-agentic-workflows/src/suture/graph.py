@@ -43,17 +43,27 @@ def after_test(state: FixState) -> Literal["reflect", "retry", "finish"]:
     return "reflect" if state["use_reflection"] else "retry"
 
 
+def best_attempt(attempts: list[Attempt]) -> Attempt:
+    """Most tests passed wins. On a tie, take the newer one."""
+    return max(attempts, key=lambda item: (item.run.passed_count, item.number))
+
+
 def is_disputed(state: FixState) -> bool:
-    # One failed attempt is weak evidence, so a dispute needs at least two.
-    reflections = state["reflections"]
-    return bool(
-        len(state["attempts"]) >= 2 and reflections and reflections[-1].test_dispute
-    )
+    """Accept a dispute only when facts we can check support it."""
+    if len(state["attempts"]) < 2 or not state["reflections"]:
+        return False
+    dispute = state["reflections"][-1].test_dispute
+    if dispute is None:
+        return False
+    only_failure = state["attempts"][-1].run.failed_tests == {dispute.test_name}
+    # The quote is real. Compare words only, because the report has line breaks.
+    report = " ".join(state["incident"].error_report.split())
+    quote = " ".join(dispute.report_quote.split())
+    return only_failure and quote in report
 
 
 def is_stuck(state: FixState) -> bool:
     """The last two attempts failed identically, so another retry is a guess."""
-    #return False
     attempts = state["attempts"]
     return (
         len(attempts) >= 2
@@ -100,7 +110,8 @@ def build_graph(model: StructuredModel, sandbox: Sandbox):
             prompts.plan_text(state["plans"][-1]),
         ]
         if state["attempts"]:
-            parts.append(prompts.attempt_text(state["attempts"][-1]))
+            attempts = state["attempts"]
+            parts.append(prompts.history_text(best_attempt(attempts), attempts[-1]))
         if state["reflections"]:
             parts.append(prompts.reflections_text(state["reflections"]))
         draft = await model.complete(
