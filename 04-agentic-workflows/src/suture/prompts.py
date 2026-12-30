@@ -61,8 +61,8 @@ def history_text(best: Attempt, latest: Attempt) -> str:
             attempt_text(latest),
         ]
     )
-    
-    
+
+
 def reflections_text(reflections: list[Reflection]) -> str:
     lines = [
         f"{number}. Failed because: {item.why_it_failed} Next: {item.next_change}"

@@ -2,7 +2,15 @@ import pytest
 from suture import prompts
 from suture.graph import FixAgent
 from suture.llm import describe_fields
-from suture.models import CodeDraft, Incident, Plan, Reflection, Status, TestRun, TestDispute
+from suture.models import (
+    CodeDraft,
+    Incident,
+    Plan,
+    Reflection,
+    Status,
+    TestRun,
+    TestDispute,
+)
 
 INCIDENT = Incident(
     error_report="add is wrong: add must\nreturn the sum",
@@ -10,6 +18,7 @@ INCIDENT = Incident(
     source="broken",
     tests="tests",
 )
+
 
 def failed(reason: str) -> TestRun:
     return TestRun(passed=False, exit_code=1, failures=[reason], output=reason)
@@ -102,6 +111,7 @@ async def test_attempt_limit_stops_without_a_wasted_reflection():
 
 def dispute(quote: str) -> TestDispute:
     return TestDispute(test_name="test_a", report_quote=quote, explanation="why")
+
 
 def failing(*names: str, passed_count: int = 0) -> TestRun:
     failures = [f"test_calc.py::{name} - assert 1 == 2" for name in names]

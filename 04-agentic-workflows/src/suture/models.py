@@ -42,7 +42,7 @@ class TestRun(Contract):
             failure.split("::", 1)[1].split(" - ")[0].split("[")[0]
             for failure in self.failures
             if "::" in failure
-        }       
+        }
 
 
 # The next three are filled in by the model.
@@ -64,8 +64,8 @@ class TestDispute(Contract):
     test_name: str = Field(min_length=1)
     report_quote: str = Field(min_length=15)
     explanation: str = Field(min_length=1)
-    
-    
+
+
 class Reflection(Contract):
     why_it_failed: str = Field(min_length=1, description="In 1-2 sentences")
     next_change: str = Field(min_length=1, description="In 1-2 sentences")
