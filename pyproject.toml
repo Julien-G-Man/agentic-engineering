@@ -37,6 +37,8 @@ dependencies = [
     "docling>=2.155.0",
     "python-multipart>=0.0.20",
     "mcp>=2.3.0",
+    "langgraph-checkpoint-sqlite>=3.2.0",
+    "aiosqlite>=0.22.1",
 ]
 
 [project.optional-dependencies]

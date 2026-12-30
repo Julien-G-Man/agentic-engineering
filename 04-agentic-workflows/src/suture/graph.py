@@ -26,6 +26,10 @@ from suture.models import (
 ATTEMPTS_PER_HINT = 2
 
 
+class RunStateError(RuntimeError):
+    """The run is not in a state that allows this action."""
+
+
 class FixState(TypedDict, total=False):
     # Set once, at the start
     incident: Incident
@@ -316,11 +320,23 @@ class FixAgent:
 
     async def start(self, incident_id: str, incident: Incident, **options) -> FixState:
         """Run until the agent finishes or needs a human."""
+        config = self._config(incident_id)
+        if (await self.graph.aget_state(config)).values:
+            raise RunStateError(f"{incident_id} has already been started")
         state = self.initial_state(incident, human_review=True, **options)
-        return await self.graph.ainvoke(state, self._config(incident_id))
+        return await self.graph.ainvoke(state, config)
+
+    async def pending(self, incident_id: str) -> ReviewRequest | None:
+        """What this run is waiting for a human to answer, if anything."""
+        snapshot = await self.graph.aget_state(self._config(incident_id))
+        if not snapshot.interrupts:
+            return None
+        return ReviewRequest.model_validate(snapshot.interrupts[0].value)
 
     async def resume(self, incident_id: str, answer: dict) -> FixState:
         """Continue a paused run with the human's answer."""
+        if await self.pending(incident_id) is None:
+            raise RunStateError(f"{incident_id} is not waiting for a human")
         return await self.graph.ainvoke(
             Command(resume=answer), self._config(incident_id)
         )
