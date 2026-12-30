@@ -1,5 +1,6 @@
+import hashlib
 from enum import StrEnum
-
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -78,16 +79,46 @@ class Reflection(Contract):
     )
 
 
+class Lesson(Reflection):
+    """A reflection, plus which attempt it was written about."""
+
+    after_attempt: int
+
+
 class Attempt(Contract):
     number: int
     source: str
     run: TestRun
+
+    @property
+    def code_hash(self) -> str:
+        return hashlib.sha256(self.source.encode()).hexdigest()
+
+
+class ReviewRequest(Contract):
+    """What a human sees when Suture stops to ask."""
+
+    reason: Literal["fix_ready", "test_disputed", "out_of_attempts"]
+    source: str
+    code_hash: str
+    test_output: str
+    dispute: TestDispute | None = None
+    error: str | None = None
+
+
+class Decision(Contract):
+    """What the human answers."""
+
+    action: Literal["approve", "reject", "hint"]
+    code_hash: str | None = None
+    hint: str | None = Field(default=None, min_length=1, max_length=2_000)
 
 
 class Status(StrEnum):
     FIXED = "fixed"
     NOT_REPRODUCED = "not_reproduced"
     TEST_DISPUTED = "test_disputed"
+    REJECTED = "rejected"
     OUT_OF_ATTEMPTS = "out_of_attempts"
 
 
@@ -96,4 +127,4 @@ class FixResult(Contract):
     source: str | None
     plans: list[Plan]
     attempts: list[Attempt]
-    reflections: list[Reflection]
+    reflections: list[Lesson]

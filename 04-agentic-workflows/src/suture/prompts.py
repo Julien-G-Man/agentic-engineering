@@ -1,6 +1,6 @@
 import re
 
-from suture.models import Attempt, Incident, Plan, Reflection
+from suture.models import Attempt, Incident, Lesson, Plan
 
 RULES = (
     "You fix one Python module so that its failing tests pass. "
@@ -28,14 +28,16 @@ def test_output(output: str) -> str:
     return re.sub(r"([=_!-])\1{5,}", r"\1\1\1", output)[-3_000:]
 
 
-def incident_text(incident: Incident) -> str:
-    return "\n\n".join(
-        [
-            data("error report", incident.error_report),
-            data(f"original {incident.module_name}.py", incident.source),
-            data("tests", incident.tests),
-        ]
-    )
+def incident_text(incident: Incident, hints: list[str]) -> str:
+    parts = [
+        data("error report", incident.error_report),
+        data(f"original {incident.module_name}.py", incident.source),
+        data("tests", incident.tests),
+    ]
+    if hints:
+        # Hints come from the reviewer, so they are instructions, not <data>.
+        parts.append("Follow these reviewer instructions:\n- " + "\n- ".join(hints))
+    return "\n\n".join(parts)
 
 
 def attempt_text(attempt: Attempt) -> str:
@@ -78,11 +80,12 @@ def lesson_result(number: int, attempts: list[Attempt]) -> str:
     return f"{verdict} (tests passed: {before} -> {after})"
 
 
-def reflections_text(reflections: list[Reflection], attempts: list[Attempt]) -> str:
+def reflections_text(reflections: list[Lesson], attempts: list[Attempt]) -> str:
     lines = [
-        f"{number}. Failed because: {item.why_it_failed} Next: {item.next_change} "
-        f"Result: {lesson_result(number, attempts)}"
-        for number, item in enumerate(reflections, start=1)
+        f"After attempt {item.after_attempt}: {item.why_it_failed} "
+        f"Next: {item.next_change} "
+        f"Result: {lesson_result(item.after_attempt, attempts)}"
+        for item in reflections
     ]
     return data("lessons from failed attempts", "\n".join(lines))
 
