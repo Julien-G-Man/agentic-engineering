@@ -1,5 +1,6 @@
 {
   "python.analysis.extraPaths": [
+    "${workspaceFolder}/04-agentic-workflows/src",
     "${workspaceFolder}/03-multi-agent-systems/src",
     "${workspaceFolder}/03-multi-agent-systems/day20/src",
     "${workspaceFolder}/03-multi-agent-systems/day20/.venv/Lib/site-packages",
