@@ -1,0 +1,6 @@
+Customers say split bills do not add up. Splitting 100 cents between 3 people
+charged 33 + 33 + 33 = 99, so we lost a cent.
+
+Expected: the shares always sum to the total, no two shares differ by more than
+one cent, and the earliest people pay any extra cents. Splitting between fewer
+than one person must raise ValueError.
