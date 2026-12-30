@@ -93,7 +93,7 @@ def build_graph(model: StructuredModel, sandbox: Sandbox):
             parts += [
                 prompts.plan_text(state["plans"][-1]),
                 prompts.attempt_text(state["attempts"][-1]),
-                prompts.reflections_text(state["reflections"]),
+                prompts.reflections_text(state["reflections"], state["attempts"]),
                 "This plan keeps failing the same way. Choose a different approach.",
             ]
         else:
@@ -113,7 +113,7 @@ def build_graph(model: StructuredModel, sandbox: Sandbox):
             attempts = state["attempts"]
             parts.append(prompts.history_text(best_attempt(attempts), attempts[-1]))
         if state["reflections"]:
-            parts.append(prompts.reflections_text(state["reflections"]))
+            parts.append(prompts.reflections_text(state["reflections"], state["attempts"]))
         draft = await model.complete(
             system=prompts.WRITE, user="\n\n".join(parts), response_model=CodeDraft
         )
@@ -131,7 +131,7 @@ def build_graph(model: StructuredModel, sandbox: Sandbox):
             prompts.attempt_text(state["attempts"][-1]),
         ]
         if state["reflections"]:
-            parts.append(prompts.reflections_text(state["reflections"]))
+            parts.append(prompts.reflections_text(state["reflections"], state["attempts"]))
         reflection = await model.complete(
             system=prompts.REFLECT, user="\n\n".join(parts), response_model=Reflection
         )

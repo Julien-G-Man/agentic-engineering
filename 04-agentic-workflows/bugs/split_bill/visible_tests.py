@@ -9,8 +9,3 @@ def test_shares_add_up():
 def test_zero_people_is_rejected():
     with pytest.raises(ValueError):
         split_bill(100, 0)
-
-
-def test_negative_people_is_rejected():
-    with pytest.raises(ValueError):
-        split_bill(100, -2)

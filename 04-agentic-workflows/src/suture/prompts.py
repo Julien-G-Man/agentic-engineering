@@ -63,9 +63,25 @@ def history_text(best: Attempt, latest: Attempt) -> str:
     )
 
 
-def reflections_text(reflections: list[Reflection]) -> str:
+def lesson_result(number: int, attempts: list[Attempt]) -> str:
+    """Lesson 1 was written after attempt 1, so attempt 2 shows if it helped."""
+    if number >= len(attempts):
+        return "not tried yet"
+    before = attempts[number - 1].run.passed_count
+    after = attempts[number].run.passed_count
+    if after > before:
+        verdict = "it helped"
+    elif after < before:
+        verdict = "it made things worse, so do not follow it again"
+    else:
+        verdict = "it did not help"
+    return f"{verdict} (tests passed: {before} -> {after})"
+
+
+def reflections_text(reflections: list[Reflection], attempts: list[Attempt]) -> str:
     lines = [
-        f"{number}. Failed because: {item.why_it_failed} Next: {item.next_change}"
+        f"{number}. Failed because: {item.why_it_failed} Next: {item.next_change} "
+        f"Result: {lesson_result(number, attempts)}"
         for number, item in enumerate(reflections, start=1)
     ]
     return data("lessons from failed attempts", "\n".join(lines))
