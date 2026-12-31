@@ -341,6 +341,17 @@ class FixAgent:
             Command(resume=answer), self._config(incident_id)
         )
 
+    async def saved_state(self, incident_id: str) -> FixState:
+        """The latest saved state, or an empty dict if there is no such run."""
+        return (await self.graph.aget_state(self._config(incident_id))).values
+
+    async def incident_ids(self) -> set[str]:
+        """Every saved run. Reads all checkpoints: fine for hundreds of runs."""
+        return {
+            saved.config["configurable"]["thread_id"]
+            async for saved in self.graph.checkpointer.alist(None)
+        }
+
     @staticmethod
     def _config(incident_id: str) -> dict:
         return {"configurable": {"thread_id": incident_id}, "recursion_limit": 100}

@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from suture.graph import FixAgent, RunStateError
-from suture.models import CodeDraft, Incident, Plan
+from suture.models import CodeDraft, Incident, Plan, Reflection
 from suture.sandbox import DockerSandbox
 from suture.store import open_checkpoints
 
@@ -17,7 +17,7 @@ DATA = ROOT / ".suture"
 BUG = ROOT / "bugs" / "split_bill"
 
 FIX = """def split_bill(total_cents: int, people: int) -> list[int]:
-    #if people <= 0:
+    if people <= 0:
         raise ValueError("people must be positive")
     share, extra = divmod(total_cents, people)
     return [share + 1] * extra + [share] * (people - extra)
@@ -29,8 +29,14 @@ class CannedModel:
 
     async def complete(self, *, system, user, response_model):
         print(f"  model called for: {response_model.__name__}")
+        await asyncio.sleep(5)  # real models are slow; this leaves time for Ctrl+C
         if response_model is Plan:
             return Plan(diagnosis="Cents are lost", approach="Share out the remainder")
+        if response_model is Reflection:
+            return Reflection(
+                why_it_failed="This demo only knows the split_bill fix",
+                next_change="Use a real model for other bugs",
+            )
         return CodeDraft(python_code=FIX)
 
 

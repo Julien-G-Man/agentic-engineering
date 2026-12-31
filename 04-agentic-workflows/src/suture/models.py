@@ -106,12 +106,18 @@ class ReviewRequest(Contract):
     error: str | None = None
 
 
-class Decision(Contract):
+class Answer(Contract):
     """What the human answers."""
 
     action: Literal["approve", "reject", "hint"]
     code_hash: str | None = None
     hint: str | None = Field(default=None, min_length=1, max_length=2_000)
+
+
+class Decision(Answer):
+    """An answer, plus who gave it."""
+
+    reviewer: str | None = None
 
 
 class Status(StrEnum):
